@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HydroSentinel - Smart Water Monitoring System</title>
+  <meta name="description" content="HydroSentinel - نظام ذكي لمراقبة خزانات المياه باستخدام ESP32، يقيس مستوى المياه والاستهلاك وجودة المياه.">
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+  <!-- Leaflet Map JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- jsPDF for PDF Reports -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ============================================ -->
+  <!-- AUTH SECTION (Landing / Entry Point) -->
+  <!-- ============================================ -->
+  <section id="auth-section" class="auth-wrapper">
+    <div class="auth-container glass-panel">
+      <div class="brand-header">
+        <i class="fa-solid fa-droplet brand-icon"></i>
+        <h1 class="brand-title">HydroSentinel</h1>
+        <p class="brand-subtitle">Smart Water Level Monitoring Dashboard</p>
+      </div>
+
+      <!-- Tabs to switch between Login and Register -->
+      <div class="auth-tabs">
+        <div id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Sign In</div>
+        <div id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Register</div>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <div class="input-wrapper">
+            <i class="fa-solid fa-user"></i>
+            <input type="text" id="login-username" class="form-input" placeholder="Enter username" required autocomplete="username">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <div class="input-wrapper">
+            <i class="fa-solid fa-lock"></i>
+            <input type="password" id="login-password" class="form-input" placeholder="Enter password" required autocomplete="current-password">
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" id="btn-login-submit">
+          <span>Sign In</span>
+          <i class="fa-solid fa-arrow-right-to-bracket"></i>
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label for="register-username">Username</label>
+          <div class="input-wrapper">
+            <i class="fa-solid fa-user"></i>
+            <input type="text" id="register-username" class="form-input" placeholder="Choose username" required autocomplete="username">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="register-email">Email Address</label>
+          <div class="input-wrapper">
+            <i class="fa-solid fa-envelope"></i>
+            <input type="email" id="register-email" class="form-input" placeholder="Enter email" required autocomplete="email">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="register-password">Password</label>
+          <div class="input-wrapper">
+            <i class="fa-solid fa-lock"></i>
+            <input type="password" id="register-password" class="form-input" placeholder="Choose strong password" required autocomplete="new-password">
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" id="btn-register-submit">
+          <span>Create Account</span>
+          <i class="fa-solid fa-user-plus"></i>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============================================ -->
+  <!-- MAIN APP SECTION (After Login) -->
+  <!-- ============================================ -->
+  <section id="app-section" class="hidden">
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <i class="fa-solid fa-droplet"></i>
+        <span>HydroSentinel</span>
+      </div>
+
+      <div class="sidebar-nav-items">
+        <div class="nav-item active" data-page="dashboard" onclick="navigateTo('dashboard')">
+          <i class="fa-solid fa-gauge-high"></i>
+          <span>Dashboard</span>
+        </div>
+        <div class="nav-item" data-page="profile" onclick="navigateTo('profile')">
+          <i class="fa-solid fa-user-circle"></i>
+          <span>Profile</span>
+        </div>
+        <div class="nav-item" data-page="devices" onclick="navigateTo('devices')">
+          <i class="fa-solid fa-microchip"></i>
+          <span>Devices</span>
+        </div>
+        <div class="nav-item" data-page="alerts" onclick="navigateTo('alerts')">
+          <i class="fa-solid fa-bell"></i>
+          <span>Alerts Log</span>
+        </div>
+        <div class="nav-item" data-page="reports" onclick="navigateTo('reports')">
+          <i class="fa-solid fa-file-pdf"></i>
+          <span>Reports</span>
+        </div>
+        <div class="nav-item" data-page="tanks" onclick="navigateTo('tanks')">
+          <i class="fa-solid fa-database"></i>
+          <span>My Tanks</span>
+        </div>
+        <div class="nav-item" data-page="order" onclick="navigateTo('order')">
+          <i class="fa-solid fa-box"></i>
+          <span>Order Device</span>
+        </div>
+        <div class="nav-item" data-page="about" onclick="navigateTo('about')">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>About</span>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user-info">
+          <i class="fa-solid fa-circle-user"></i>
+          <span id="sidebar-username">Guest</span>
+        </div>
+        <button class="logout-btn" onclick="handleLogout()" id="btn-logout">
+          <i class="fa-solid fa-power-off"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Mobile Header Bar -->
+    <div class="mobile-header" id="mobile-header">
+      <button class="hamburger-btn" onclick="toggleSidebar()" id="hamburger-btn">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <div class="mobile-brand">
+        <i class="fa-solid fa-droplet"></i>
+        <span>HydroSentinel</span>
+      </div>
+      <div class="mobile-user">
+        <i class="fa-solid fa-circle-user"></i>
+      </div>
+    </div>
+
+    <!-- Sidebar Overlay for Mobile -->
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <!-- Main Content Area -->
+    <div class="main-content" id="main-content">
+
+      <!-- ============================================ -->
+      <!-- PAGE: DASHBOARD -->
+      <!-- ============================================ -->
+      <div class="page-content active" id="page-dashboard">
+        <!-- Top Header Bar -->
+        <div class="page-header">
+          <div class="page-header-left">
+            <h1 class="page-title"><i class="fa-solid fa-gauge-high"></i> Dashboard</h1>
+            <p class="page-subtitle">Real-time water monitoring overview</p>
+          </div>
+          <div class="header-badges">
+            <div id="system-badge" class="system-badge">
+              <i class="fa-solid fa-shield-halved"></i>
+              <span id="system-status-text">Normal Operation</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+
+          <!-- MODULE 1: Live Water Level Indicator -->
+          <div class="monitor-card glass-panel" id="card-monitor">
+            <h2 class="card-title">
+              <i class="fa-solid fa-gauge-high"></i>
+              <span>Water Level</span>
+            </h2>
+
+            <!-- Circular Animated Liquid Tank -->
+            <div class="water-gauge-container">
+              <div id="water-wave" class="water-wave"></div>
+              <div class="gauge-percentage">
+                <span id="level-value">0</span><span>%</span>
+              </div>
+            </div>
+
+            <div class="monitor-stats">
+              <div class="stat-item">
+                <div class="stat-label">Current Status</div>
+                <div class="stat-val" id="monitor-status-text">Optimal</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">Water Quality</div>
+                <div class="stat-val" id="monitor-quality-text" style="color: var(--accent-green);">Good & Clean</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-label">Updated</div>
+                <div class="stat-val" id="monitor-update-time">Just Now</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODULE 2: Telemetry Analytics Chart -->
+          <div class="analytics-card glass-panel" id="card-analytics">
+            <h2 class="card-title">
+              <i class="fa-solid fa-chart-line"></i>
+              <span>Real-time History & Statistics</span>
+            </h2>
+            <div class="chart-container">
+              <canvas id="telemetryChart"></canvas>
+            </div>
+          </div>
+
+          <!-- MODULE 3: Threshold Controls & Alert Logs -->
+          <div class="alerts-card glass-panel" id="card-alerts">
+            <h2 class="card-title">
+              <i class="fa-solid fa-bell"></i>
+              <span>Threshold & Alert Controls</span>
+            </h2>
+
+            <p class="brand-subtitle">Set the water level below which warning alarms trigger.</p>
+
+            <div class="threshold-slider-group">
+              <div class="slider-labels">
+                <span>Alert Threshold</span>
+                <span class="slider-val" id="threshold-val">30%</span>
+              </div>
+              <div class="slider-container">
+                <input type="range" id="threshold-slider" min="10" max="60" value="30" oninput="updateThreshold(this.value)">
+              </div>
+            </div>
+
+            <!-- Alert Indicator Banner -->
+            <div class="warning-container" id="alert-banner">
+              <div class="status-ok" id="alert-banner-ok">
+                <i class="fa-solid fa-circle-check"></i>
+                <div class="alert-title">System Secure</div>
+                <div class="alert-desc">Water levels are within safe operating constraints.</div>
+              </div>
+              <div class="alert-message hidden" id="alert-banner-warning">
+                <i class="fa-solid fa-triangle-exclamation alert-icon-warning"></i>
+                <div class="alert-title">CRITICAL WARNING</div>
+                <div class="alert-desc">Water level has dropped below the safe threshold!</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODULE 4: Location Tracking Map -->
+          <div class="map-card glass-panel" id="card-map">
+            <h2 class="card-title">
+              <i class="fa-solid fa-map-location-dot"></i>
+              <span>System Node Location Map</span>
+            </h2>
+            <div class="map-split-container">
+              <div class="map-wrapper">
+                <!-- Map Container -->
+                <div id="map"></div>
+
+                <!-- Map Placeholder / Geolocation Requester Overlay -->
+                <div id="map-overlay" class="map-placeholder">
+                  <i class="fa-solid fa-location-crosshairs"></i>
+                  <h3>Locate Station Node</h3>
+                  <p>Grant location access to plot local station coordinates and find nearest water trucks.</p>
+                  <button class="btn-primary" onclick="initiateLocationTracking()" id="btn-request-location" style="width: auto;">
+                    <i class="fa-solid fa-compass"></i>
+                    <span>Grant Location Permission</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="trucks-panel" id="trucks-panel">
+                <div class="trucks-panel-header">
+                  <i class="fa-solid fa-truck-droplet"></i>
+                  <span>أقرب وايتات المياه</span>
+                </div>
+                <div class="trucks-list-placeholder" id="trucks-placeholder">
+                  <i class="fa-solid fa-location-crosshairs"></i>
+                  <span>الرجاء تحديد الموقع لعرض أقرب وايتات المياه.</span>
+                </div>
+                <div class="trucks-list hidden" id="trucks-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODULE 5: Problem Reporting System -->
+          <div class="report-card glass-panel" id="card-report">
+            <h2 class="card-title">
+              <i class="fa-solid fa-circle-exclamation"></i>
+              <span>Report Issue or Fault</span>
+            </h2>
+
+            <div class="report-grid">
+              <!-- Submit Report -->
+              <form id="report-form" class="report-form" onsubmit="submitReport(event)">
+                <div class="form-row-split">
+                  <div class="form-group">
+                    <label for="report-title">Issue Summary / Title</label>
+                    <div class="input-wrapper">
+                      <i class="fa-solid fa-pen"></i>
+                      <input type="text" id="report-title" class="form-input" style="padding-left: 2.75rem;" placeholder="e.g. Pipe leakage, valve failure" required>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="report-water-status">Water Status / حالة المياه</label>
+                    <div class="input-wrapper">
+                      <i class="fa-solid fa-droplet"></i>
+                      <select id="report-water-status" class="form-input" style="padding-left: 2.75rem; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-card); border-radius: var(--radius-md); height: 46px; color: var(--text-primary); cursor: pointer; appearance: none; -webkit-appearance: none;">
+                        <option value="good" style="background-color: var(--bg-secondary); color: var(--text-primary);">Good & Clean (جيدة ونظيفة)</option>
+                        <option value="impurities" style="background-color: var(--bg-secondary); color: var(--text-primary);">Contains Impurities (فيها شوائب)</option>
+                      </select>
+                      <i class="fa-solid fa-chevron-down" style="left: auto; right: 1.25rem; pointer-events: none; color: var(--text-muted);"></i>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="report-desc">Detailed Description of Problem</label>
+                  <textarea id="report-desc" class="form-input report-textarea" style="padding-left: 1rem;" placeholder="Describe what you observed and where..." required></textarea>
+                </div>
+                <button type="submit" class="btn-primary" id="btn-report-submit" style="width: max-content; align-self: flex-start; padding-left: 2rem; padding-right: 2rem;">
+                  <i class="fa-solid fa-paper-plane"></i>
+                  <span>Submit Report</span>
+                </button>
+              </form>
+
+              <!-- View Submitted Reports -->
+              <div class="reports-list-container">
+                <div class="reports-list-header">
+                  <span>Recent System Incident Log</span>
+                  <span class="reports-list-count" id="reports-count">0 reports</span>
+                </div>
+
+                <!-- Feed containing historical user reports -->
+                <div id="reports-feed" class="reports-feed">
+                  <!-- Fallback when list is empty -->
+                  <div class="no-reports" id="no-reports-fallback">
+                    <i class="fa-solid fa-clipboard-check"></i>
+                    <span>No issues reported yet. System operates cleanly.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- PAGE: PROFILE -->
+      <!-- ============================================ -->
+      <div class="page-content" id="page-profile">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h1 class="page-title"><i class="fa-solid fa-user-circle"></i> Profile</h1>
+            <p class="page-subtitle">Manage your personal information</p>
+          </div>
+        </div>
+
+        <div class="profile-layout">
+          <!-- Profile Card -->
+          <div class="profile-card glass-panel">
+            <div class="profile-avatar-section">
+              <div class="profile-avatar">
+                <i class="fa-solid fa-user"></i>
+              </div>
+              <div class="profile-avatar-info">
+                <h2 id="profile-display-name">User</h2>
+                <span class="profile-role"><i class="fa-solid fa-shield-halved"></i> System Operator</span>
+              </div>
+            </div>
+
+            <div class="profile-details-grid">
+              <div class="profile-detail-item">
+                <div class="detail-icon"><i class="fa-solid fa-user"></i></div>
+                <div class="detail-content">
+                  <label>Username</label>
+                  <span id="profile-username-val">-</span>
+                </div>
+              </div>
+              <div class="profile-detail-item">
+                <div class="detail-icon"><i class="fa-solid fa-envelope"></i></div>
+                <div class="detail-content">
+                  <label>Email</label>
+                  <span id="profile-email-val">-</span>
+                </div>
+              </div>
+              <div class="profile-detail-item">
+                <div class="detail-icon"><i class="fa-solid fa-database"></i></div>
+                <div class="detail-content">
+                  <label>Number of Tanks</label>
+                  <span id="profile-tanks-count">2</span>
+                </div>
+              </div>
+              <div class="profile-detail-item">
+                <div class="detail-icon"><i class="fa-solid fa-microchip"></i></div>
+                <div class="detail-content">
+                  <label>Connected Devices</label>
+                  <span id="profile-devices-count">2</span>
+                </div>
+              </div>
+              <div class="profile-detail-item">
+                <div class="detail-icon"><i class="fa-solid fa-calendar"></i></div>
+                <div class="detail-content">
+                  <label>Member Since</label>
+                  <span id="profile-joined-date">2026</span>
+                </div>
+              </div>
+              <div class="profile-detail-item">
+                <div class="detail-icon"><i class="fa-solid fa-location-dot"></i></div>
+                <div class="detail-content">
+                  <label>Location</label>
+                  <span id="profile-location-val">Saudi Arabia</span>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn-primary" onclick="openEditProfileModal()" id="btn-edit-profile" style="margin-top: 1.5rem;">
+              <i class="fa-solid fa-pen-to-square"></i>
+              <span>Edit Profile</span>
+            </button>
+          </div>
+
+          <!-- Profile Stats -->
+          <div class="profile-stats-grid">
+            <div class="profile-stat-card glass-panel">
+              <div class="stat-card-icon" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan);"><i class="fa-solid fa-droplet"></i></div>
+              <div class="stat-card-value" id="stat-current-level">55%</div>
+              <div class="stat-card-label">Current Level</div>
+            </div>
+            <div class="profile-stat-card glass-panel">
+              <div class="stat-card-icon" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-green);"><i class="fa-solid fa-circle-check"></i></div>
+              <div class="stat-card-value" id="stat-system-status">Normal</div>
+              <div class="stat-card-label">System Status</div>
+            </div>
+            <div class="profile-stat-card glass-panel">
+              <div class="stat-card-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;"><i class="fa-solid fa-bell"></i></div>
+              <div class="stat-card-value" id="stat-alerts-today">3</div>
+              <div class="stat-card-label">Alerts Today</div>
+            </div>
+            <div class="profile-stat-card glass-panel">
+              <div class="stat-card-icon" style="background: rgba(139, 92, 246, 0.15); color: #8b5cf6;"><i class="fa-solid fa-chart-line"></i></div>
+              <div class="stat-card-value">24/7</div>
+              <div class="stat-card-label">Monitoring</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Edit Profile Modal -->
+      <div class="modal-overlay hidden" id="edit-profile-modal">
+        <div class="modal-container glass-panel">
+          <div class="modal-header">
+            <h2><i class="fa-solid fa-pen-to-square"></i> Edit Profile</h2>
+            <button class="modal-close-btn" onclick="closeEditProfileModal()"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <form onsubmit="saveProfile(event)" class="modal-body">
+            <div class="form-group">
+              <label for="edit-username">Username</label>
+              <div class="input-wrapper">
+                <i class="fa-solid fa-user"></i>
+                <input type="text" id="edit-username" class="form-input" placeholder="Username" readonly style="opacity:0.5; cursor:not-allowed;">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="edit-email">Email</label>
+              <div class="input-wrapper">
+                <i class="fa-solid fa-envelope"></i>
+                <input type="email" id="edit-email" class="form-input" placeholder="Email address">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="edit-location">Location</label>
+              <div class="input-wrapper">
+                <i class="fa-solid fa-location-dot"></i>
+                <input type="text" id="edit-location" class="form-input" placeholder="City, Country">
+              </div>
+            </div>
+            <button type="submit" class="btn-primary">
+              <i class="fa-solid fa-check"></i>
+              <span>Save Changes</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- PAGE: DEVICES -->
+      <!-- ============================================ -->
+      <div class="page-content" id="page-devices">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h1 class="page-title"><i class="fa-solid fa-microchip"></i> Devices</h1>
+            <p class="page-subtitle">Monitor and manage your connected HydroSentinel devices</p>
+          </div>
+          <button class="btn-primary" onclick="openAddDeviceModal()" style="width: auto; padding: 0.65rem 1.5rem;">
+            <i class="fa-solid fa-plus"></i>
+            <span>Add Device</span>
+          </button>
+        </div>
+
+        <!-- Devices Summary Cards -->
+        <div class="devices-summary-row">
+          <div class="device-summary-card glass-panel">
+            <div class="device-summary-icon online"><i class="fa-solid fa-wifi"></i></div>
+            <div class="device-summary-info">
+              <div class="device-summary-count" id="devices-online-count">1</div>
+              <div class="device-summary-label">Online</div>
+            </div>
+          </div>
+          <div class="device-summary-card glass-panel">
+            <div class="device-summary-icon offline"><i class="fa-solid fa-wifi" style="opacity:0.5;"></i></div>
+            <div class="device-summary-info">
+              <div class="device-summary-count" id="devices-offline-count">1</div>
+              <div class="device-summary-label">Offline</div>
+            </div>
+          </div>
+          <div class="device-summary-card glass-panel">
+            <div class="device-summary-icon total"><i class="fa-solid fa-microchip"></i></div>
+            <div class="device-summary-info">
+              <div class="device-summary-count" id="devices-total-count">2</div>
+              <div class="device-summary-label">Total Devices</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Devices Table -->
+        <div class="devices-table-card glass-panel">
+          <div class="table-responsive">
+            <table class="devices-table" id="devices-table">
+              <thead>
+                <tr>
+                  <th>Device Name</th>
+                  <th>Status</th>
+                  <th>Water Level</th>
+                  <th>Water Quality</th>
+                  <th>Last Update</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="devices-table-body">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Device Modal -->
+      <div class="modal-overlay hidden" id="add-device-modal">
+        <div class="modal-container glass-panel">
+          <div class="modal-header">
+            <h2><i class="fa-solid fa-plus-circle"></i> Add New Device</h2>
+            <button class="modal-close-btn" onclick="closeAddDeviceModal()"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <form onsubmit="addNewDevice(event)" class="modal-body">
+            <div class="form-group">
+              <label for="new-device-name">Device Name</label>
+              <div class="input-wrapper">
+                <i class="fa-solid fa-tag"></i>
+                <input type="text" id="new-device-name" class="form-input" placeholder="e.g. Tank-03" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="new-device-location">Location</label>
+              <div class="input-wrapper">
+                <i class="fa-solid fa-location-dot"></i>
+                <input type="text" id="new-device-location" class="form-input" placeholder="e.g. Building A - Roof">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="new-device-id">Device Serial / ID</label>
+              <div class="input-wrapper">
+                <i class="fa-solid fa-barcode"></i>
+                <input type="text" id="new-device-id" class="form-input" placeholder="e.g. HS-2026-003">
+              </div>
+            </div>
+            <button type="submit" class="btn-primary">
+              <i class="fa-solid fa-plus"></i>
+              <span>Add Device</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- PAGE: ALERTS LOG -->
+      <!-- ============================================ -->
+      <div class="page-content" id="page-alerts">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h1 class="page-title"><i class="fa-solid fa-bell"></i> Alerts Log</h1>
+            <p class="page-subtitle">Complete history of system alerts and notifications</p>
+          </div>
+          <button class="btn-secondary" onclick="clearAlertsLog()" style="display:flex; align-items:center; gap:0.5rem;">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Clear All</span>
+          </button>
+        </div>
+
+        <!-- Alerts Timeline -->
+        <div class="alerts-timeline-container glass-panel">
+          <div class="alerts-timeline" id="alerts-timeline">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- PAGE: REPORTS -->
+      <!-- ============================================ -->
+      <div class="page-content" id="page-reports">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h1 class="page-title"><i class="fa-solid fa-file-pdf"></i> Reports</h1>
+            <p class="page-subtitle">Download system reports in PDF format</p>
+          </div>
+        </div>
+
+        <div class="reports-download-grid">
+          <div class="report-download-card glass-panel" onclick="generateReport('daily')">
+            <div class="report-card-icon daily">
+              <i class="fa-solid fa-calendar-day"></i>
+            </div>
+            <h3>Daily Report</h3>
+            <p>تقرير يومي عن حالة الخزانات ومستوى المياه والتنبيهات خلال الـ 24 ساعة الماضية.</p>
+            <div class="report-card-action">
+              <i class="fa-solid fa-download"></i>
+              <span>Download PDF</span>
+            </div>
+          </div>
+
+          <div class="report-download-card glass-panel" onclick="generateReport('weekly')">
+            <div class="report-card-icon weekly">
+              <i class="fa-solid fa-calendar-week"></i>
+            </div>
+            <h3>Weekly Report</h3>
+            <p>تقرير أسبوعي شامل يوضح اتجاهات استهلاك المياه والتنبيهات وحالة الأجهزة.</p>
+            <div class="report-card-action">
+              <i class="fa-solid fa-download"></i>
+              <span>Download PDF</span>
+            </div>
+          </div>
+
+          <div class="report-download-card glass-panel" onclick="generateReport('monthly')">
+            <div class="report-card-icon monthly">
+              <i class="fa-solid fa-calendar"></i>
+            </div>
+            <h3>Monthly Report</h3>
+            <p>تقرير شهري تفصيلي مع إحصائيات كاملة وتوصيات لتحسين استخدام المياه.</p>
+            <div class="report-card-action">
+              <i class="fa-solid fa-download"></i>
+              <span>Download PDF</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- PAGE: MY TANKS -->
+      <!-- ============================================ -->
+      <div class="page-content" id="page-tanks">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h1 class="page-title"><i class="fa-solid fa-database"></i> My Tanks</h1>
+            <p class="page-subtitle">Personal information and tank details</p>
+          </div>
+        </div>
+
+        <div class="tanks-page-layout">
+          <!-- Personal Info Card -->
+          <div class="tank-info-card glass-panel">
+            <h2 class="card-title"><i class="fa-solid fa-user-gear"></i> <span>Personal Information</span></h2>
+            <div class="tank-personal-grid">
+              <div class="tank-info-item">
+                <i class="fa-solid fa-user"></i>
+                <div>
+                  <label>Full Name</label>
+                  <span id="tank-owner-name">-</span>
+                </div>
+              </div>
+              <div class="tank-info-item">
+                <i class="fa-solid fa-phone"></i>
+                <div>
+                  <label>Phone Number</label>
+                  <span id="tank-owner-phone">+966 5XX XXX XXX</span>
+                </div>
+              </div>
+              <div class="tank-info-item">
+                <i class="fa-solid fa-location-dot"></i>
+                <div>
+                  <label>Address</label>
+                  <span id="tank-owner-address">Saudi Arabia</span>
+                </div>
+              </div>
+              <div class="tank-info-item">
+                <i class="fa-solid fa-building"></i>
+                <div>
+                  <label>Usage Type</label>
+                  <span id="tank-usage-type">🏠 Residential</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tanks Grid -->
+          <div class="tanks-cards-grid">
+            <div class="tank-detail-card glass-panel">
+              <div class="tank-detail-header">
+                <div class="tank-icon-circle online">
+                  <i class="fa-solid fa-water"></i>
+                </div>
+                <div>
+                  <h3>Tank-01</h3>
+                  <span class="device-status-badge online"><i class="fa-solid fa-circle"></i> Online</span>
+                </div>
+              </div>
+              <div class="tank-specs-list">
+                <div class="tank-spec-row">
+                  <span>Tank Type</span>
+                  <span>Polyethylene (بولي إيثيلين)</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Capacity</span>
+                  <span>5000 L</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Location</span>
+                  <span>Rooftop - Building A</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Current Level</span>
+                  <span style="color: var(--accent-cyan); font-weight: 600;">72%</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Water Quality</span>
+                  <span style="color: var(--accent-green);">Good ✓</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Installation Date</span>
+                  <span>Jan 2026</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tank-detail-card glass-panel">
+              <div class="tank-detail-header">
+                <div class="tank-icon-circle offline">
+                  <i class="fa-solid fa-water"></i>
+                </div>
+                <div>
+                  <h3>Tank-02</h3>
+                  <span class="device-status-badge offline"><i class="fa-solid fa-circle"></i> Offline</span>
+                </div>
+              </div>
+              <div class="tank-specs-list">
+                <div class="tank-spec-row">
+                  <span>Tank Type</span>
+                  <span>Stainless Steel (ستانلس ستيل)</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Capacity</span>
+                  <span>3000 L</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Location</span>
+                  <span>Ground Floor - Building B</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Current Level</span>
+                  <span style="color: var(--text-muted);">Unknown</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Water Quality</span>
+                  <span style="color: var(--text-muted);">N/A</span>
+                </div>
+                <div class="tank-spec-row">
+                  <span>Installation Date</span>
+                  <span>Mar 2026</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- PAGE: ORDER DEVICE -->
+      <!-- ============================================ -->
+      <div class="page-content" id="page-order">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h1 class="page-title"><i class="fa-solid fa-box"></i> Order HydroSentinel Device</h1>
+            <p class="page-subtitle">احصل على جهاز HydroSentinel لمراقبة مستوى المياه واستهلاكها وجودتها في الوقت الحقيقي.</p>
+          </div>
+        </div>
+
+        <div class="order-page-layout">
+          <!-- Order Form -->
+          <div class="order-form-card glass-panel">
+            <h2 class="card-title"><i class="fa-solid fa-clipboard-list"></i> <span>Order Form / نموذج الطلب</span></h2>
+            <form onsubmit="submitOrder(event)" id="order-form">
+              <div class="form-row-split">
+                <div class="form-group">
+                  <label for="order-fullname">Full Name / الاسم الكامل</label>
+                  <div class="input-wrapper">
+                    <i class="fa-solid fa-user"></i>
+                    <input type="text" id="order-fullname" class="form-input" placeholder="أدخل اسمك الكامل" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="order-phone">Phone / رقم الجوال</label>
+                  <div class="input-wrapper">
+                    <i class="fa-solid fa-phone"></i>
+                    <input type="tel" id="order-phone" class="form-input" placeholder="05XXXXXXXX" required>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row-split">
+                <div class="form-group">
+                  <label for="order-email">Email / البريد الإلكتروني</label>
+                  <div class="input-wrapper">
+                    <i class="fa-solid fa-envelope"></i>
+                    <input type="email" id="order-email" class="form-input" placeholder="example@email.com" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="order-city">City / المدينة</label>
+                  <div class="input-wrapper">
+                    <i class="fa-solid fa-city"></i>
+                    <input type="text" id="order-city" class="form-input" placeholder="مثال: الرياض" required>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="order-address">Address / العنوان</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-location-dot"></i>
+                  <input type="text" id="order-address" class="form-input" placeholder="العنوان التفصيلي" required>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Usage Type / نوع الاستخدام</label>
+                <div class="order-usage-options">
+                  <label class="order-usage-option">
+                    <input type="radio" name="order-usage" value="home" checked>
+                    <span class="usage-label"><i class="fa-solid fa-house"></i> 🏠 منزل</span>
+                  </label>
+                  <label class="order-usage-option">
+                    <input type="radio" name="order-usage" value="farm">
+                    <span class="usage-label"><i class="fa-solid fa-wheat-awn"></i> 🌾 مزرعة</span>
+                  </label>
+                  <label class="order-usage-option">
+                    <input type="radio" name="order-usage" value="company">
+                    <span class="usage-label"><i class="fa-solid fa-building"></i> 🏢 شركة</span>
+                  </label>
+                </div>
+              </div>
+              <div class="form-row-split">
+                <div class="form-group">
+                  <label for="order-quantity">Quantity / عدد الأجهزة</label>
+                  <div class="input-wrapper">
+                    <i class="fa-solid fa-cubes"></i>
+                    <input type="number" id="order-quantity" class="form-input" placeholder="1" min="1" max="50" value="1" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="order-tank-size">Tank Size / حجم الخزان (اختياري)</label>
+                  <div class="input-wrapper">
+                    <i class="fa-solid fa-ruler-combined"></i>
+                    <input type="text" id="order-tank-size" class="form-input" placeholder="مثال: 5000 لتر">
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="order-notes">Notes / ملاحظات</label>
+                <textarea id="order-notes" class="form-input report-textarea" style="padding-left: 1rem;" placeholder="أي ملاحظات إضافية..."></textarea>
+              </div>
+              <button type="submit" class="btn-primary order-submit-btn">
+                <i class="fa-solid fa-box"></i>
+                <span>📦 إرسال الطلب</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Device Specs -->
+          <div class="order-specs-section">
+            <div class="order-specs-card glass-panel">
+              <h2 class="card-title"><i class="fa-solid fa-microchip"></i> <span>HydroSentinel Device</span></h2>
+              <div class="device-specs-list">
+                <div class="device-spec-item">
+                  <i class="fa-solid fa-wifi"></i>
+                  <span>📶 اتصال Wi-Fi</span>
+                </div>
+                <div class="device-spec-item">
+                  <i class="fa-solid fa-droplet"></i>
+                  <span>💧 قياس مستوى الماء</span>
+                </div>
+                <div class="device-spec-item">
+                  <i class="fa-solid fa-faucet-drip"></i>
+                  <span>🚰 قياس استهلاك الماء</span>
+                </div>
+                <div class="device-spec-item">
+                  <i class="fa-solid fa-water"></i>
+                  <span>🌊 قياس جودة المياه</span>
+                </div>
+                <div class="device-spec-item">
+                  <i class="fa-solid fa-mobile-screen"></i>
+                  <span>📱 ربط مباشر مع الموقع</span>
+                </div>
+                <div class="device-spec-item">
+                  <i class="fa-solid fa-bell"></i>
+                  <span>🔔 تنبيهات فورية</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="order-specs-card glass-panel">
+              <h2 class="card-title"><i class="fa-solid fa-box-open"></i> <span>ماذا يتضمن الجهاز؟</span></h2>
+              <div class="device-includes-list">
+                <div class="device-include-item">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span>وحدة ESP32</span>
+                </div>
+                <div class="device-include-item">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span>حساس مستوى الماء</span>
+                </div>
+                <div class="device-include-item">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span>حساس تدفق المياه</span>
+                </div>
+                <div class="device-include-item">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span>حساس جودة المياه</span>
+                </div>
+                <div class="device-include-item">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span>دليل الاستخدام</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Order Success Modal -->
+      <div class="modal-overlay hidden" id="order-success-modal">
+        <div class="modal-container glass-panel" style="text-align: center; max-width: 480px;">
+          <div class="order-success-content">
+            <div class="order-success-icon">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <h2>تم استلام طلبك بنجاح! ✅</h2>
+            <p>سيتم التواصل معك قريبًا لتأكيد الطلب وتحديد موعد التوصيل.</p>
+            <button class="btn-primary" onclick="closeOrderSuccessModal()" style="margin-top: 1.5rem;">
+              <i class="fa-solid fa-check"></i>
+              <span>حسنًا</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- PAGE: ABOUT -->
+      <!-- ============================================ -->
+      <div class="page-content" id="page-about">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h1 class="page-title"><i class="fa-solid fa-circle-info"></i> About HydroSentinel</h1>
+            <p class="page-subtitle">About the project and its goals</p>
+          </div>
+        </div>
+
+        <div class="about-layout">
+          <div class="about-hero-card glass-panel">
+            <div class="about-hero-icon">
+              <i class="fa-solid fa-droplet"></i>
+            </div>
+            <h2>HydroSentinel</h2>
+            <p class="about-hero-tagline">Smart Water Tank Monitoring System</p>
+            <div class="about-divider"></div>
+            <p class="about-description">
+              HydroSentinel هو نظام ذكي لمراقبة خزانات المياه باستخدام ESP32، ويقيس مستوى المياه، والاستهلاك، وجودة المياه، ويرسل البيانات مباشرة إلى لوحة التحكم.
+            </p>
+            <p class="about-description">
+              يهدف المشروع إلى توفير حل تقني متكامل لمراقبة خزانات المياه في الوقت الحقيقي، مع تنبيهات فورية عند انخفاض مستوى المياه أو اكتشاف شوائب، مما يساعد في الحفاظ على جودة المياه وكفاءة استهلاكها.
+            </p>
+          </div>
+
+          <div class="about-features-grid">
+            <div class="about-feature-card glass-panel">
+              <i class="fa-solid fa-gauge-high"></i>
+              <h3>Real-time Monitoring</h3>
+              <p>مراقبة مستوى المياه في الوقت الحقيقي مع تحديثات مباشرة</p>
+            </div>
+            <div class="about-feature-card glass-panel">
+              <i class="fa-solid fa-bell"></i>
+              <h3>Smart Alerts</h3>
+              <p>تنبيهات ذكية عند انخفاض مستوى المياه أو اكتشاف مشاكل</p>
+            </div>
+            <div class="about-feature-card glass-panel">
+              <i class="fa-solid fa-chart-line"></i>
+              <h3>Analytics</h3>
+              <p>تحليلات متقدمة وتقارير تفصيلية عن استهلاك المياه</p>
+            </div>
+            <div class="about-feature-card glass-panel">
+              <i class="fa-solid fa-microchip"></i>
+              <h3>ESP32 Powered</h3>
+              <p>مدعوم بوحدة ESP32 مع اتصال Wi-Fi مباشر</p>
+            </div>
+            <div class="about-feature-card glass-panel">
+              <i class="fa-solid fa-shield-halved"></i>
+              <h3>Water Quality</h3>
+              <p>قياس جودة المياه واكتشاف الشوائب تلقائياً</p>
+            </div>
+            <div class="about-feature-card glass-panel">
+              <i class="fa-solid fa-mobile-screen"></i>
+              <h3>Web Dashboard</h3>
+              <p>لوحة تحكم ويب متجاوبة تعمل على جميع الأجهزة</p>
+            </div>
+          </div>
+
+          <div class="about-tech-stack glass-panel">
+            <h2 class="card-title"><i class="fa-solid fa-code"></i> <span>Technology Stack</span></h2>
+            <div class="tech-badges">
+              <span class="tech-badge"><i class="fa-solid fa-microchip"></i> ESP32</span>
+              <span class="tech-badge"><i class="fa-brands fa-html5"></i> HTML5</span>
+              <span class="tech-badge"><i class="fa-brands fa-css3-alt"></i> CSS3</span>
+              <span class="tech-badge"><i class="fa-brands fa-js"></i> JavaScript</span>
+              <span class="tech-badge"><i class="fa-solid fa-chart-simple"></i> Chart.js</span>
+              <span class="tech-badge"><i class="fa-solid fa-map"></i> Leaflet.js</span>
+              <span class="tech-badge"><i class="fa-solid fa-wifi"></i> Wi-Fi</span>
+              <span class="tech-badge"><i class="fa-solid fa-droplet"></i> Sensors</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- FOOTER (appears on all pages) -->
+      <!-- ============================================ -->
+      <footer class="app-footer">
+        <div class="footer-content">
+          <div class="footer-brand">
+            <i class="fa-solid fa-droplet"></i>
+            <span>HydroSentinel</span>
+          </div>
+          <div class="footer-info">
+            <span>Version 1.0</span>
+            <span class="footer-separator">|</span>
+            <span>&copy; 2026</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Application Logic Scripts -->
+  <script src="app.js"></script>
+</body>
+</html>
